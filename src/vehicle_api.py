@@ -35,7 +35,7 @@ def list_all() -> list[dict]:
     with HTTPClient() as client:
         items = client.get(_url())
     if not isinstance(items, list):
-        raise HTTPError("Risposta non valida")
+        raise HTTPError("Invalid response")
     return items
 
 
@@ -45,7 +45,7 @@ def get(vehicle_id: int) -> Vehicle:
     try:
         return parse_vehicle(data)
     except (KeyError, TypeError, ValueError, ValidationError) as e:
-        raise HTTPError("Risposta non valida") from e
+        raise HTTPError("Invalid response") from e
 
 
 def create(vehicle: Vehicle) -> int | None:

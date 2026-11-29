@@ -15,8 +15,8 @@ class App:
             ('Exit', self.__stop),
         ]
         self.__admin_entries = [
-            ('Visualizza Veicoli', show_vehicles),
-            ('Gestisci Veicolo', manage_vehicle),
+            ('View vehicles', show_vehicles),
+            ('Manage vehicle', manage_vehicle),
         ] if is_admin else []
         self.__menu = self.__build_menu()
 
@@ -32,7 +32,7 @@ class App:
     def __print_menu(self):
         console.clear()
         lines = self.__menu.textual_menu().strip().splitlines()
-        split = len(lines) - len(self.__admin_entries)  # le voci admin sono le ultime righe
+        split = len(lines) - len(self.__admin_entries)
 
         text = Text('\n'.join(lines[:split]))
         if split < len(lines):
