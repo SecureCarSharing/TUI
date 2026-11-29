@@ -1,5 +1,7 @@
 from valid8 import ValidationError
 from menu import Menu, MenuHeader
+from http import HTTPClient
+from dotenv import load_dotenv
 
 class InputMismatchError(Exception):
     pass
@@ -13,6 +15,15 @@ def read_int(prompt=''):
         
         
         
+def show_vehicles():
+    try:
+        with HTTPClient() as client:
+            veicoli_disponibili = client.get(os.getenv("API_TOKEN")+"/vehicles")
+            
+        
+    except InputMismatchError:
+        print('Invalid input. Please check the data and try again.')
+        
 class App:
     def __init__(self):
         self.__running = True
@@ -23,6 +34,7 @@ class App:
 
     def __build_menu(self):
         return (Menu.builder(MenuHeader('\n--- MENU ---'))
+                .with_entry('Show the list of vehicles available for booking', lambda: show_vehicles())
                 .with_entry('Exit', self.__stop)
 
                 .build())
@@ -44,6 +56,7 @@ class App:
 
 
 def main():
+    load_dotenv()
     App().run()
 
 
