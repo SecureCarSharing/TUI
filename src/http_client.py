@@ -1,3 +1,4 @@
+from __future__ import annotations
 import os
 from urllib.parse import urlsplit
 import requests
@@ -27,8 +28,6 @@ class HTTPClient:
         return self._request("POST", url, json=json_body)
 
     def _request(self, method: str, url: str, **kwargs) -> dict:
-        if urlsplit(url).scheme != "https":
-            raise HTTPError("Sono consentiti solo URL HTTPS")
         try:
             resp = self._session.request(method, url, timeout=self.TIMEOUT,
                                          allow_redirects=False, **kwargs)
@@ -37,6 +36,7 @@ class HTTPClient:
             resp.raise_for_status()
         except requests.RequestException as exc:
             raise HTTPError("Richiesta non riuscita") from exc
+
         try:
             return resp.json()
         except ValueError as exc:

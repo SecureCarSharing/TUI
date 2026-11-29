@@ -1,2 +1,3 @@
 valid8
 python-dotenv
+rich
