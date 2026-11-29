@@ -15,7 +15,7 @@ from menu import Menu, MenuHeader
 
 load_dotenv()
 
-API_URL = os.environ["API_URL"].rstrip("/")  # es. https://api.example.com
+API_URL = os.environ["API_URL"].rstrip("/")
 console = Console()
 
 
@@ -82,24 +82,42 @@ def show_vehicles():
         console.print(f'[yellow]Skipped vehicle {escape(msg)}[/]')
 
 
+def not_implemented():
+    console.print('[dim]Not implemented yet.[/]')
+
+
 class App:
-    def __init__(self):
+    def __init__(self, is_admin: bool = False):
         self.__running = True
+        self.__user_entries = [
+            ('Show the list of vehicles available for booking', show_vehicles),
+            ('Exit', self.__stop),
+        ]
+        self.__admin_entries = [
+            ('Add a vehicle', not_implemented),
+        ] if is_admin else []
         self.__menu = self.__build_menu()
 
     def __stop(self):
         self.__running = False
 
     def __build_menu(self):
-        return (Menu.builder(MenuHeader('Main menu'))
-                .with_entry('Show the list of vehicles available for booking', show_vehicles)
-                .with_entry('Exit', self.__stop)
-                .build())
+        builder = Menu.builder(MenuHeader('Main menu'))
+        for label, action in self.__user_entries + self.__admin_entries:
+            builder = builder.with_entry(label, action)
+        return builder.build()
 
     def __print_menu(self):
         console.clear()
-        text = Text(self.__menu.textual_menu().strip())
+        lines = self.__menu.textual_menu().strip().splitlines()
+        split = len(lines) - len(self.__admin_entries)
+
+        text = Text('\n'.join(lines[:split]))
+        if split < len(lines):
+            text.append('\n\n── Admin ──\n', style='bold magenta')
+            text.append('\n'.join(lines[split:]))
         text.highlight_regex(r'(?m)^\d+\)', 'bold cyan')
+
         console.print(Panel(text, title='[bold]Car Sharing[/]', border_style='cyan',
                             box=box.ROUNDED, expand=False, padding=(1, 2)))
 
@@ -109,7 +127,7 @@ class App:
             self.__menu.user_choice(read_int('[bold cyan]Enter your choice:[/] '))
         except InputMismatchError:
             print_error('Invalid input. Please enter a number.')
-        except (ValidationError, ValueError) as e:  # ValidationError may also be a TypeError
+        except (ValidationError, ValueError) as e:
             print_error(f'Invalid data: {e}')
         if self.__running:
             console.input('\n[dim]Press Enter to return to the menu...[/]')
@@ -121,7 +139,7 @@ class App:
 
 
 def main():
-    App().run()
+    App(is_admin=True).run()
 
 
 if __name__ == '__main__':
