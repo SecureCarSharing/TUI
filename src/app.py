@@ -1,7 +1,7 @@
 from valid8 import ValidationError
 from menu import Menu, MenuHeader
 from http import HTTPClient
-from dotenv import load_dotenv
+import config
 
 class InputMismatchError(Exception):
     pass
@@ -56,7 +56,6 @@ class App:
 
 
 def main():
-    load_dotenv()
     App().run()
 
 
