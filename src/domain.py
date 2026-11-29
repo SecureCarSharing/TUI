@@ -90,7 +90,7 @@ class Address:
     def __str__(self):
         return f"{self.street}, {self.zip_code} {self.city}"
 
-@dataclass(frozen=True)
+
 class AddressField:
     def __init__(self, *, null=False):
         self.null = null
