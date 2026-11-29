@@ -1,6 +1,7 @@
 import json
 import re
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
+from typing import Optional
 
 from valid8 import validate
 
@@ -141,3 +142,152 @@ class Vehicle:
 
     def __str__(self):
         return f'{self.brand} | {self.model} | {self.plate} | {self.address}'
+
+
+_EMAIL_REGEX = re.compile(
+    r"[a-z0-9]+(?:[._-][a-z0-9]+)*@[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*\.[a-z]{2,10}"
+)
+_PERSON_NAME_REGEX = re.compile(
+    r"(?:[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]+|[A-ZÀ-ÖØ-Þ](?='))(?:[ '][A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]+)*"
+)
+_ITALIAN_PHONE_REGEX = re.compile(r"(?:\+39)?(?:3[1-9][0-9]{8}|0[1-9][0-9]{6,9})")
+_PASSWORD_ALLOWED_REGEX = re.compile(r"[A-Za-z0-9@$!%*?&#._-]+")
+
+
+@dataclass(frozen=True)
+class Email:
+    address: str
+
+    def __post_init__(self):
+        if not isinstance(self.address, str):
+            raise TypeError("L'indirizzo email deve essere una stringa.")
+        if not 6 <= len(self.address) <= 100:
+            raise ValueError("L'indirizzo email deve avere tra 6 e 100 caratteri.")
+        if not _EMAIL_REGEX.fullmatch(self.address):
+            raise ValueError(
+                "Formato email non valido (ammessi solo caratteri minuscoli alfanumerici, '.', '_' e '-')."
+            )
+
+    def __str__(self):
+        return self.address
+
+
+@dataclass(frozen=True)
+class PersonName:
+    value: str
+
+    def __post_init__(self):
+        if not isinstance(self.value, str):
+            raise TypeError("Il campo deve essere una stringa.")
+        trimmed = self.value.strip()
+        if not 2 <= len(trimmed) <= 50:
+            raise ValueError("La lunghezza deve essere compresa tra 2 e 50 caratteri.")
+        if not _PERSON_NAME_REGEX.fullmatch(trimmed):
+            raise ValueError(
+                "Formato non valido (iniziale maiuscola; ammesse solo lettere, spazio singolo e apostrofo)."
+            )
+        object.__setattr__(self, "value", trimmed)
+
+    def __str__(self):
+        return self.value
+
+
+@dataclass(frozen=True)
+class PhoneNumber:
+    number: str
+
+    def __post_init__(self):
+        if not isinstance(self.number, str):
+            raise TypeError("Il numero di telefono deve essere una stringa.")
+        if not 8 <= len(self.number) <= 14:
+            raise ValueError(
+                "Il numero di telefono italiano deve avere tra 8 e 14 caratteri."
+            )
+        if not _ITALIAN_PHONE_REGEX.fullmatch(self.number):
+            raise ValueError(
+                "Formato numero di telefono italiano non valido (es. 3331234567 o 0984123456; prefisso +39 opzionale, senza spazi)."
+            )
+
+    def __str__(self):
+        return self.number
+
+
+@dataclass(frozen=True)
+class Password:
+    value: str = field(repr=False)
+
+    def __post_init__(self):
+        if not isinstance(self.value, str):
+            raise TypeError("La password deve essere una stringa.")
+        if not 12 <= len(self.value) <= 64:
+            raise ValueError("La password deve avere tra 12 e 64 caratteri.")
+        if not _PASSWORD_ALLOWED_REGEX.fullmatch(self.value):
+            raise ValueError(
+                "La password contiene caratteri non ammessi (consentiti lettere ASCII, cifre e @$!%*?&#._-)."
+            )
+        if not (
+            any(c.isupper() for c in self.value)
+            and any(c.islower() for c in self.value)
+            and any(c.isdigit() for c in self.value)
+            and any(c in "@$!%*?&#._-" for c in self.value)
+        ):
+            raise ValueError(
+                "La password deve contenere almeno una maiuscola, una minuscola, una cifra e un simbolo (@$!%*?&#._-)."
+            )
+
+    def __str__(self):
+        return "*****"
+
+
+@dataclass(frozen=True)
+class LoginPassword:
+    value: str = field(repr=False)
+
+    def __post_init__(self):
+        if not isinstance(self.value, str):
+            raise TypeError("La password deve essere una stringa.")
+        if not 1 <= len(self.value) <= 64:
+            raise ValueError("La password deve avere tra 1 e 64 caratteri.")
+
+    def __str__(self):
+        return "*****"
+
+
+@dataclass(frozen=True)
+class AuthToken:
+    key: str = field(repr=False)
+
+    def __post_init__(self):
+        validate(
+            'key',
+            self.key,
+            instance_of=str,
+            custom=lambda v: 1 <= len(v.strip()) <= 128 and v == v.strip(),
+            help_msg='Token di autenticazione non valido.',
+        )
+
+    def authorization_header(self) -> dict[str, str]:
+        return {"Authorization": f"Token {self.key}"}
+
+    def __str__(self):
+        return "*****"
+
+
+@dataclass(frozen=True)
+class UserProfile:
+    pk: int
+    name: PersonName
+    surname: PersonName
+    email: Email
+    phone: Optional[PhoneNumber] = None
+
+    def __post_init__(self):
+        validate('pk', self.pk, instance_of=int, min_value=1)
+        validate('name', self.name, instance_of=PersonName)
+        validate('surname', self.surname, instance_of=PersonName)
+        validate('email', self.email, instance_of=Email)
+        if self.phone is not None:
+            validate('phone', self.phone, instance_of=PhoneNumber)
+
+    def __str__(self):
+        return f'{self.name} {self.surname} ({self.email})'
