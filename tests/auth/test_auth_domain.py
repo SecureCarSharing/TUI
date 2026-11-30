@@ -120,3 +120,11 @@ class TestAuthDomainPrimitives:
             phone=PhoneNumber("3331234567"),
         )
         assert str(profile) == "Mario Rossi (mario.rossi@example.com)"
+
+        profile_no_phone = UserProfile(
+            name=PersonName("Luca"),
+            surname=PersonName("Bianchi"),
+            email=Email("luca.bianchi@example.com"),
+        )
+        assert profile_no_phone.phone is None
+        assert str(profile_no_phone) == "Luca Bianchi (luca.bianchi@example.com)"
