@@ -108,4 +108,42 @@ def test_show_vehicles_empty(screen, fake_list_all):
 
     assert "No vehicles available." in output
 
-    
+
+def test_show_vehicles_skipped(screen, fake_list_all):
+    # Ho invalidato il veicolo 3 togliendo model name
+    fake_list_all([
+        {
+            "id": 1,
+            "brand": "Tesla",
+            "model": "Model Y",
+            "plate": "AB125AA",
+            "address": {"street": "Via Roma 1", "city": "Milano", "zip_code": "20100"},
+        },
+        {
+            "id": 2,
+            "brand": "Tesla",
+            "model": "Model Y",
+            "plate": "AB125AD",
+            "address": {"street": "Via Roma 1", "city": "Milano", "zip_code": "20100"},
+        },
+        {
+            "id": 3,
+            "brand": "Tesla",
+            "plate": "AB125AC",
+            "address": {"street": "Via Roma 1", "city": "Milano", "zip_code": "20100"},
+        },
+        {
+            "id": 4,
+            "brand": "Tesla",
+            "model": "Model Y",
+            "plate": "AB125AB",
+            "address": {"street": "Via Roma 1", "city": "Milano", "zip_code": "20100"},
+        }
+    ])
+
+    view.show_vehicles()
+    output = screen.export_text()
+
+    assert "Skipped vehicle #3" in output
+    assert "3 vehicle(s)" in output
+
