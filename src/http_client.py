@@ -27,6 +27,15 @@ class HTTPClient:
     def post(self, url: str, json_body: dict | None = None) -> dict:
         return self._request("POST", url, json=json_body)
 
+    def put(self, url: str, json_body: dict | None = None) -> dict:
+        return self._request("PUT", url, json=json_body)
+
+    def patch(self, url: str, json_body: dict | None = None) -> dict:
+        return self._request("PATCH", url, json=json_body)
+
+    def delete(self, url: str, json_body: dict | None = None) -> dict:
+        return self._request("DELETE", url, json=json_body)
+
     def _request(self, method: str, url: str, **kwargs) -> dict:
         try:
             resp = self._session.request(method, url, timeout=self.TIMEOUT,

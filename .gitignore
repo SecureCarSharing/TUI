@@ -1,3 +1,7 @@
 /src/__pycache__
 .git
 .idea
+*.pyc
+/.idea
+/.idea
+/.idea

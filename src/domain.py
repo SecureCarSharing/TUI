@@ -5,7 +5,6 @@ from typing import Optional
 
 from valid8 import validate
 
-
 @dataclass(frozen=True)
 class Plate:
     number: str
