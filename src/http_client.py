@@ -14,7 +14,6 @@ class HTTPClient:
     def __init__(self) -> None:
         self._session = requests.Session()
 
-
     def __enter__(self) -> HTTPClient:
         return self
 

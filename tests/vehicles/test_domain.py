@@ -1,14 +1,23 @@
 import pytest
 
-from domain import CarPlate, Brand, ModelName, Address
+from domain import CarPlate, Brand, ModelName, Address, Plate, Name
 
 ADDRESS = {"street": "Via Roma 1", "city": "Milano", "zip_code": "20100"}
 
-def test_plate():
+def test_plate_no_regex():
+    with pytest.raises(NotImplementedError):
+        Plate("AA111AA")
+
+def test_plate_no_string():
+    with pytest.raises(TypeError):
+        Plate(125)
+
+
+def test_car_plate():
     plate = CarPlate("AB125AA")
     assert plate.number == "AB125AA"
 
-def test_invalid_plate():
+def test_invalid_car_plate():
     with pytest.raises(ValueError):
         CarPlate("AB11FF")
 
@@ -64,3 +73,116 @@ def test_address_strips_whitespace():
     assert address == Address(**ADDRESS)
 
 
+def test_name_no_regex():
+    with pytest.raises(NotImplementedError):
+        Name("test")
+
+def test_name_no_string():
+    with pytest.raises(TypeError):
+        Name(123)
+
+import json
+
+import pytest
+
+from domain import Address, AddressField
+
+ADDRESS_DATA = {"street": "Via Roma 1", "city": "Milano", "zip_code": "20100"}
+
+
+class Place:
+    address = AddressField()
+
+
+class OptionalPlace:
+    address = AddressField(null=True)
+
+
+
+def test_accepts_address():
+    place = Place()
+    address = Address(**ADDRESS_DATA)
+
+    place.address = address
+
+    assert place.address is address
+
+
+def test_converts_dict():
+    place = Place()
+
+    place.address = ADDRESS_DATA
+
+    assert place.address == Address(**ADDRESS_DATA)
+
+
+def test_converts_json_string():
+    place = Place()
+
+    place.address = json.dumps(ADDRESS_DATA)
+
+    assert place.address == Address(**ADDRESS_DATA)
+
+
+
+def test_none_not_allowed_by_default():
+    place = Place()
+
+    with pytest.raises(ValueError, match='"address" is required'):
+        place.address = None
+
+
+def test_none_allowed_with_null():
+    place = OptionalPlace()
+
+    place.address = None
+
+    assert place.address is None
+
+
+
+@pytest.mark.parametrize("value", [42, ["Via Roma 1"], "[1, 2]"])
+def test_rejects_wrong_type(value):
+    place = Place()
+
+    with pytest.raises(TypeError):
+        place.address = value
+
+
+def test_rejects_missing_key():
+    place = Place()
+    data = {"street": "Via Roma 1", "city": "Milano"}
+
+    with pytest.raises(ValueError, match="are required"):
+        place.address = data
+
+
+def test_rejects_extra_key():
+    place = Place()
+    data = {**ADDRESS_DATA, "country": "IT"}
+
+    with pytest.raises(ValueError, match="are required"):
+        place.address = data
+
+
+def test_rejects_invalid_json():
+    place = Place()
+
+    with pytest.raises(ValueError):
+        place.address = "non è json"
+
+
+def test_reading_before_setting_raises():
+    place = Place()
+
+    with pytest.raises(AttributeError):
+        place.address
+
+
+def test_class_access_without_null_raises():
+    with pytest.raises(AttributeError):
+        Place.address
+
+
+def test_class_access_with_null_returns_none():
+    assert OptionalPlace.address is None
