@@ -275,14 +275,12 @@ class AuthToken:
 
 @dataclass(frozen=True)
 class UserProfile:
-    pk: int
     name: PersonName
     surname: PersonName
     email: Email
     phone: Optional[PhoneNumber] = None
 
     def __post_init__(self):
-        validate('pk', self.pk, instance_of=int, min_value=1)
         validate('name', self.name, instance_of=PersonName)
         validate('surname', self.surname, instance_of=PersonName)
         validate('email', self.email, instance_of=Email)

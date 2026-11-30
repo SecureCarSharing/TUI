@@ -114,7 +114,6 @@ class TestAuthDomainPrimitives:
 
     def test_user_profile(self):
         profile = UserProfile(
-            pk=1,
             name=PersonName("Mario"),
             surname=PersonName("Rossi"),
             email=Email("mario.rossi@example.com"),

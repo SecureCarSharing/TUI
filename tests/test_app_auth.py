@@ -18,7 +18,6 @@ def _mock_client_factory(get_side_effect=None, post_side_effect=None):
 class TestAppAuthFlows:
     def test_login_show_profile_and_logout_flow(self):
         profile_data = {
-            "pk": 3,
             "name": "Mario",
             "surname": "Rossi",
             "email": "mario.rossi@example.com",
@@ -82,7 +81,6 @@ class TestAppAuthFlows:
 
     def test_register_success_and_password_mismatch(self):
         profile_data = {
-            "pk": 4,
             "name": "Luca",
             "surname": "Bianchi",
             "email": "luca.bianchi@example.com",
