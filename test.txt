@@ -1,0 +1,8 @@
+coverage run --source=src -m pytest tests/vehicles tests/ui
+coverage report -m
+
+
+Django
+
+coverage run -m pytest tests/vehicles
+coverage report -m

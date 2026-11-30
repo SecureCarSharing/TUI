@@ -1,3 +1,9 @@
 /src/__pycache__
 .git
 .idea
+*.pyc
+/.idea
+/.idea
+/.idea
+.idea/misc.xml
+.idea/TUI.iml

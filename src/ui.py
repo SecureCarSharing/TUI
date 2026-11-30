@@ -25,7 +25,7 @@ def read_str(prompt=''):
 def read_id(prompt=''):
     value = read_int(prompt)
     if value <= 0:
-        raise ValueError("L'ID deve essere un intero positivo.")
+        raise ValueError('The ID must be a positive integer.')
     return value
 
 

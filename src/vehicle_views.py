@@ -12,10 +12,10 @@ from ui import console, print_error, print_menu, read_id, read_int, read_str
 
 
 def read_vehicle() -> Vehicle:
-    brand = Brand(read_str('Marca: '))
-    model = ModelName(read_str('Modello: '))
-    plate = CarPlate(read_str('Targa: '))
-    address = Address(read_str('Via: '), read_str('Città: '), read_str('CAP: '))
+    brand = Brand(read_str('Brand: '))
+    model = ModelName(read_str('Model: '))
+    plate = CarPlate(read_str('Plate: '))
+    address = Address(read_str('Street: '), read_str('City: '), read_str('ZIP code: '))
     return Vehicle(brand=brand, model=model, plate=plate, address=address)
 
 
@@ -56,43 +56,43 @@ def show_vehicles():
 
 def add_vehicle():
     vehicle = read_vehicle()
-    with console.status('Salvataggio...'):
+    with console.status('Saving...'):
         new_id = vehicle_api.create(vehicle)
     shown_id = new_id if new_id is not None else '?'
-    console.print(f'[green]Veicolo #{escape(str(shown_id))} aggiunto:[/] {escape(str(vehicle))}')
+    console.print(f'[green]Vehicle #{escape(str(shown_id))} added:[/] {escape(str(vehicle))}')
 
 
 def edit_vehicle():
-    vehicle_id = read_id('ID del veicolo da modificare: ')
-    with console.status('Caricamento veicolo...'):
+    vehicle_id = read_id('ID of the vehicle to edit: ')
+    with console.status('Loading vehicle...'):
         current = vehicle_api.get(vehicle_id)
-    console.print(f'[dim]Attuale:[/] {escape(str(current))}')
+    console.print(f'[dim]Current:[/] {escape(str(current))}')
     vehicle = read_vehicle()
-    with console.status('Salvataggio...'):
+    with console.status('Saving...'):
         vehicle_api.update(vehicle_id, vehicle)
-    console.print(f'[green]Veicolo #{vehicle_id} aggiornato:[/] {escape(str(vehicle))}')
+    console.print(f'[green]Vehicle #{vehicle_id} updated:[/] {escape(str(vehicle))}')
 
 
 def delete_vehicle():
-    vehicle_id = read_id('ID del veicolo da cancellare: ')
-    with console.status('Caricamento veicolo...'):
+    vehicle_id = read_id('ID of the vehicle to delete: ')
+    with console.status('Loading vehicle...'):
         vehicle = vehicle_api.get(vehicle_id)
-    answer = read_str(f'Confermi la cancellazione di #{vehicle_id} ({escape(str(vehicle))})? (s/N) ')
-    if answer.lower() != 's':
-        console.print('[yellow]Cancellazione annullata.[/]')
+    answer = read_str(f'Delete vehicle #{vehicle_id} ({escape(str(vehicle))})? (y/N) ')
+    if answer.lower() != 'y':
+        console.print('[yellow]Deletion cancelled.[/]')
         return
-    with console.status('Cancellazione...'):
+    with console.status('Deleting...'):
         vehicle_api.delete(vehicle_id)
-    console.print(f'[green]Veicolo #{vehicle_id} cancellato.[/]')
+    console.print(f'[green]Vehicle #{vehicle_id} deleted.[/]')
 
 
 def manage_vehicle():
-    menu = (Menu.builder(MenuHeader('Cosa vuoi fare?'))
-            .with_entry('Aggiunta', add_vehicle)
-            .with_entry('Modifica', edit_vehicle)
-            .with_entry('Cancellazione', delete_vehicle)
-            .with_entry('Indietro', lambda: None)
+    menu = (Menu.builder(MenuHeader('What do you want to do?'))
+            .with_entry('Add', add_vehicle)
+            .with_entry('Edit', edit_vehicle)
+            .with_entry('Delete', delete_vehicle)
+            .with_entry('Back', lambda: None)
             .build())
     console.print()
-    print_menu(Text(menu.textual_menu().strip()), 'Gestisci Veicolo')
-    menu.user_choice(read_int('[bold cyan]Scelta:[/] '))
+    print_menu(Text(menu.textual_menu().strip()), 'Manage vehicle')
+    menu.user_choice(read_int('[bold cyan]Enter your choice:[/] '))

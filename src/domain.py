@@ -5,21 +5,20 @@ from typing import Optional
 
 from valid8 import validate
 
-
 @dataclass(frozen=True)
 class Plate:
     number: str
 
     @staticmethod
     def _regex() -> str:
-        raise NotImplementedError("Le sottoclassi devono definire _regex().")
+        raise NotImplementedError("Subclasses must define _regex().")
 
     def __post_init__(self):
         if not isinstance(self.number, str):
-            raise TypeError("La targa deve essere una stringa.")
+            raise TypeError("The plate must be a string.")
         number = self.number.replace(" ", "").upper()
         if not re.fullmatch(self._regex(), number):
-            raise ValueError(f"Targa non valida: {self.number!r}")
+            raise ValueError(f"Invalid plate: {self.number!r}")
         object.__setattr__(self, "number", number)
 
     def __str__(self):
@@ -39,14 +38,14 @@ class Name:
 
     @staticmethod
     def _regex() -> str:
-        raise NotImplementedError("Le sottoclassi devono definire _regex().")
+        raise NotImplementedError("Subclasses must define _regex().")
 
     def __post_init__(self):
         if not isinstance(self.name, str):
-            raise TypeError("Il nome deve essere una stringa.")
+            raise TypeError("The name must be a string.")
         name = self.name.strip()
         if not re.fullmatch(self._regex(), name):
-            raise ValueError(f"{type(self).__name__} non valido: {self.name!r}")
+            raise ValueError(f"Invalid {type(self).__name__}: {self.name!r}")
         object.__setattr__(self, "name", name)
 
     def __str__(self):
@@ -75,18 +74,18 @@ class Address:
 
     @staticmethod
     def _zip_regex() -> str:
-        return r"[0-9]{5}"  # CAP italiano
+        return r"[0-9]{5}"  # Italian ZIP code (CAP)
 
     def __post_init__(self):
         for f in fields(self):
             value = getattr(self, f.name)
             if not isinstance(value, str):
-                raise TypeError(f'"{f.name}" deve essere una stringa.')
+                raise TypeError(f'"{f.name}" must be a string.')
             object.__setattr__(self, f.name, value.strip())
         if not self.street or not self.city:
-            raise ValueError("Via e città sono obbligatorie per un indirizzo.")
+            raise ValueError("Street and city are required for an address.")
         if not re.fullmatch(self._zip_regex(), self.zip_code):
-            raise ValueError(f"CAP non valido: {self.zip_code!r}")
+            raise ValueError(f"Invalid ZIP code: {self.zip_code!r}")
 
     def __str__(self):
         return f"{self.street}, {self.zip_code} {self.city}"
@@ -101,7 +100,6 @@ class AddressField:
 
     def __get__(self, obj, objtype=None):
         if obj is None:
-            # Accesso dalla classe: le dataclass lo usano per capire il default.
             if self.null:
                 return None
             raise AttributeError(self.name)
@@ -117,14 +115,14 @@ class AddressField:
         if value is None:
             if self.null:
                 return None
-            raise ValueError(f'"{self.name}" è obbligatorio.')
+            raise ValueError(f'"{self.name}" is required.')
         if isinstance(value, Address):
             return value
         data = json.loads(value) if isinstance(value, str) else value
         if not isinstance(data, dict):
-            raise TypeError(f"Atteso Address, dict o JSON; ricevuto {type(value).__name__}.")
+            raise TypeError(f"Expected Address, dict or JSON; got {type(value).__name__}.")
         if data.keys() != {"street", "city", "zip_code"}:
-            raise ValueError('Servono "street", "city" e "zip_code".')
+            raise ValueError('"street", "city" and "zip_code" are required.')
         return Address(**data)
 
 
