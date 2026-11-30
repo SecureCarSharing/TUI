@@ -261,3 +261,10 @@ def test_delete_vehicle_abort(monkeypatch,
 
 
 
+def test_manage_vehicle(monkeypatch, screen):
+    monkeypatch.setattr(view, "read_int", lambda prompt="": 3)
+    view.manage_vehicle()
+    output = screen.export_text()
+
+    assert "What do you want to do?" in output
+    assert "Manage vehicle" in output
