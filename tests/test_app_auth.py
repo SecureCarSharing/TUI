@@ -33,7 +33,7 @@ class TestAppAuthFlows:
                 "",  # Press Enter
                 "2",  # Logout
                 "",  # Press Enter
-                "3",  # Exit (guest menu)
+                "2",  # Exit (guest menu)
             ]
         )
         client = _mock_client_factory(
@@ -61,7 +61,7 @@ class TestAppAuthFlows:
                 "mario.rossi@example.com",
                 "Sbagliata2026!",
                 "",  # Press Enter
-                "3",  # Exit
+                "2",  # Exit
             ]
         )
         client = _mock_client_factory(
@@ -135,7 +135,7 @@ class TestAppAuthFlows:
                 "Sicura2026!@#",
                 "Sicura2026!@#",
                 "",  # Press Enter
-                "3",  # Exit
+                "2",  # Exit
             ]
         )
         client = _mock_client_factory(

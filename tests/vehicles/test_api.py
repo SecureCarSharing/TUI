@@ -4,7 +4,10 @@ import vehicle_api
 from domain import Vehicle, Brand, ModelName, CarPlate, Address
 from vehicle_api import to_payload, parse_vehicle
 from tests.fake_http import FakeHTTPClient
+from domain import AuthToken
 from http_client import HTTPClient, HTTPError
+
+TOKEN = AuthToken("tok-123")
 
 VEHICLE_DATA = {
     "brand": "Tesla",
@@ -25,13 +28,23 @@ VEHICLE_DATA_INVALID = {
 def fake_client(monkeypatch):
     def install(response):
         fake = FakeHTTPClient(response)
-        monkeypatch.setattr(vehicle_api, "HTTPClient", lambda *a, **kw: fake)
+
+        def factory(*a, **kw):
+            fake.tokens.append(kw.get("token"))
+            return fake
+
+        monkeypatch.setattr(vehicle_api, "HTTPClient", factory)
         return fake
     return install
 
 def test_url():
     assert vehicle_api._url().endswith("/vehicles/")
     assert vehicle_api._url(5).endswith("/vehicles/5/")
+
+
+def test_admin_url():
+    assert vehicle_api._admin_url().endswith("/admin/vehicles/")
+    assert vehicle_api._admin_url(5).endswith("/admin/vehicles/5/")
 
 
 def test_parse_vehicle():
@@ -60,44 +73,63 @@ def test_to_payload():
     assert v_dict["address"]["zip_code"] == "20100"
 
 
-def test_list_all_returns_items(fake_client):
+def test_list_available_uses_customer_endpoint(fake_client):
     items = [VEHICLE_DATA]
     client = fake_client(items)
 
-    assert vehicle_api.list_all() == items
+    assert vehicle_api.list_available(TOKEN) == items
     assert client.requested == [vehicle_api._url()]
+    assert client.tokens == [TOKEN]
+
+
+def test_list_available_invalid_response(fake_client):
+    fake_client(VEHICLE_DATA)
+
+    with pytest.raises(HTTPError, match="Invalid response"):
+        vehicle_api.list_available(TOKEN)
+
+
+def test_list_all_uses_admin_endpoint(fake_client):
+    items = [VEHICLE_DATA]
+    client = fake_client(items)
+
+    assert vehicle_api.list_all(TOKEN) == items
+    assert client.requested == [vehicle_api._admin_url()]
+    assert client.tokens == [TOKEN]
 
 def test_list_all_invalid_response(fake_client):
     items = VEHICLE_DATA_INVALID
     fake_client(items)
 
     with pytest.raises(HTTPError, match="Invalid response"):
-        vehicle_api.list_all()
+        vehicle_api.list_all(TOKEN)
 
 
 
 def test_get(fake_client):
     client = fake_client(VEHICLE_DATA)
-    result = vehicle_api.get(1)
+    result = vehicle_api.get(TOKEN, 1)
 
     assert isinstance(result, Vehicle)
     assert result.plate == CarPlate("AB125AA")
     assert result.brand == Brand("Tesla")
-    assert client.requested == [vehicle_api._url(1)]
+    assert client.requested == [vehicle_api._admin_url(1)]
+    assert client.tokens == [TOKEN]
 
 def test_get_invalid_model(fake_client):
     fake_client(VEHICLE_DATA_INVALID)
 
     with pytest.raises(HTTPError, match="Invalid response"):
-        vehicle_api.get(1)
+        vehicle_api.get(TOKEN, 1)
 
 
 def test_create_vehicle(fake_client):
     client = fake_client(None)
     v = parse_vehicle(VEHICLE_DATA)
-    vehicle_api.create(v)
+    vehicle_api.create(TOKEN, v)
 
-    assert client.requested == [vehicle_api._url()]
+    assert client.requested == [vehicle_api._admin_url()]
+    assert client.tokens == [TOKEN]
     assert client.sent == [to_payload(v)]
 
 
@@ -105,15 +137,17 @@ def test_update_vehicle(fake_client):
     v_updated = parse_vehicle({**VEHICLE_DATA, "plate": "AB125AB"})
     client = fake_client(None)
 
-    vehicle_api.update(1, v_updated)
+    vehicle_api.update(TOKEN, 1, v_updated)
 
-    assert client.requested == [vehicle_api._url(1)]
+    assert client.requested == [vehicle_api._admin_url(1)]
+    assert client.tokens == [TOKEN]
     assert client.sent == [to_payload(v_updated)]
 
 def test_delete_vehicle(fake_client):
     client = fake_client(None)
-    vehicle_api.delete(1)
+    vehicle_api.delete(TOKEN, 1)
 
-    assert client.requested == [vehicle_api._url(1)]
+    assert client.requested == [vehicle_api._admin_url(1)]
+    assert client.tokens == [TOKEN]
     assert client.sent == []
 

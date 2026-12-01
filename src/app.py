@@ -17,7 +17,7 @@ from domain import (
 from http_client import HTTPClient, HTTPError
 from menu import Menu, MenuHeader
 from ui import InputMismatchError, console, print_error, print_menu, read_int
-from vehicle_views import manage_vehicle, show_vehicles
+from vehicle_views import http_error_message, manage_vehicle, show_all_vehicles, show_vehicles
 
 
 def read_password(prompt: str = '') -> str:
@@ -74,10 +74,7 @@ class App:
         self.__running = True
         self.__token: AuthToken | None = None
         self.__user: UserProfile | None = None
-        self.__admin_entries = [
-            ('View vehicles', show_vehicles),
-            ('Manage vehicle', manage_vehicle),
-        ] if is_admin else []
+        self.__is_admin = is_admin
         self.__menu = self.__build_menu()
 
     def __stop(self):
@@ -88,19 +85,26 @@ class App:
             return [
                 ('Login', self.__login),
                 ('Register', self.__register),
-                ('Show the list of vehicles available for booking', show_vehicles),
                 ('Exit', self.__stop),
             ]
         return [
-            ('Show the list of vehicles available for booking', show_vehicles),
+            ('Show the list of vehicles available for booking', lambda: show_vehicles(self.__token)),
             ('Show my profile', self.__show_profile),
             ('Logout', self.__logout),
             ('Exit', self.__stop),
         ]
 
+    def __admin_entries(self):
+        if self.__token is None or not self.__is_admin:
+            return []
+        return [
+            ('View all vehicles', lambda: show_all_vehicles(self.__token)),
+            ('Manage vehicle', lambda: manage_vehicle(self.__token)),
+        ]
+
     def __build_menu(self):
         builder = Menu.builder(MenuHeader('Main menu'))
-        for label, action in self.__current_user_entries() + self.__admin_entries:
+        for label, action in self.__current_user_entries() + self.__admin_entries():
             builder = builder.with_entry(label, action)
         return builder.build()
 
@@ -204,7 +208,7 @@ class App:
     def __print_menu(self):
         console.clear()
         lines = self.__menu.textual_menu().strip().splitlines()
-        split = len(lines) - len(self.__admin_entries)
+        split = len(lines) - len(self.__admin_entries())
 
         text = Text()
         if self.__user is not None:
@@ -230,7 +234,7 @@ class App:
         except InputMismatchError:
             print_error('Invalid input. Please enter a number.')
         except HTTPError as e:
-            print_error(str(e))
+            print_error(http_error_message(e))
         except (ValidationError, ValueError) as e:
             print_error(f'Invalid data: {e}')
         if self.__running:

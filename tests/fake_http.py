@@ -3,6 +3,7 @@ class FakeHTTPClient:
         self.response = response
         self.requested = []
         self.sent = []
+        self.tokens = []
 
     def __enter__(self):
         return self
