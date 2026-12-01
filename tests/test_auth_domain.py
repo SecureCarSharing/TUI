@@ -10,6 +10,7 @@ from domain import (
     Password,
     PersonName,
     PhoneNumber,
+    Role,
     UserProfile,
 )
 
@@ -120,3 +121,39 @@ class TestAuthDomainPrimitives:
             phone=PhoneNumber("3331234567"),
         )
         assert str(profile) == "Mario Rossi (mario.rossi@example.com)"
+
+
+class TestRoles:
+    @pytest.mark.parametrize(
+        "raw, expected",
+        [
+            (["ADMIN"], {Role.ADMIN}),
+            (["HR", "FM"], {Role.HR, Role.FM}),
+            (["FM", "FM"], {Role.FM}),
+            (["fm", "SUPERUSER", 1, None], set()),
+            ([], set()),
+            ("ADMIN", set()),
+            (None, set()),
+            ({"ADMIN": True}, set()),
+        ],
+    )
+    def test_parse_all(self, raw, expected):
+        assert Role.parse_all(raw) == frozenset(expected)
+
+    def test_user_profile_roles_default_empty(self):
+        profile = UserProfile(
+            name=PersonName("Mario"),
+            surname=PersonName("Rossi"),
+            email=Email("mario.rossi@example.com"),
+        )
+        assert profile.roles == frozenset()
+
+    @pytest.mark.parametrize("roles", [{"ADMIN"}, frozenset({"ADMIN"}), ["FM"]])
+    def test_user_profile_rejects_invalid_roles(self, roles):
+        with pytest.raises(ValidationError):
+            UserProfile(
+                name=PersonName("Mario"),
+                surname=PersonName("Rossi"),
+                email=Email("mario.rossi@example.com"),
+                roles=roles,
+            )

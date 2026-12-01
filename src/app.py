@@ -12,12 +12,20 @@ from domain import (
     Password,
     PersonName,
     PhoneNumber,
+    Role,
     UserProfile,
 )
 from http_client import HTTPClient, HTTPError
 from menu import Menu, MenuHeader
 from ui import InputMismatchError, console, print_error, print_menu, read_int
 from vehicle_views import http_error_message, manage_vehicle, show_all_vehicles, show_vehicles
+
+FLEET_ROLES = frozenset({Role.ADMIN, Role.FM})
+
+ADMIN_SECTION = (
+    ('View all vehicles', show_all_vehicles, FLEET_ROLES),
+    ('Manage vehicle', manage_vehicle, FLEET_ROLES),
+)
 
 
 def read_password(prompt: str = '') -> str:
@@ -30,6 +38,7 @@ def parse_user_profile(data: dict) -> UserProfile:
         surname=PersonName(data["surname"]),
         email=Email(data["email"]),
         phone=PhoneNumber(data["phone"]) if data.get("phone") else None,
+        roles=Role.parse_all(data.get("roles")),
     )
 
 
@@ -66,15 +75,16 @@ def show_profile(token: AuthToken) -> None:
     table.add_row('Name', f'{profile.name} {profile.surname}')
     table.add_row('Email', str(profile.email))
     table.add_row('Phone', str(profile.phone) if profile.phone else '-')
+    if profile.roles:
+        table.add_row('Roles', ', '.join(sorted(role.value for role in profile.roles)))
     console.print(table)
 
 
 class App:
-    def __init__(self, is_admin: bool = False):
+    def __init__(self):
         self.__running = True
         self.__token: AuthToken | None = None
         self.__user: UserProfile | None = None
-        self.__is_admin = is_admin
         self.__menu = self.__build_menu()
 
     def __stop(self):
@@ -95,11 +105,12 @@ class App:
         ]
 
     def __admin_entries(self):
-        if self.__token is None or not self.__is_admin:
+        if self.__token is None or self.__user is None:
             return []
         return [
-            ('View all vehicles', lambda: show_all_vehicles(self.__token)),
-            ('Manage vehicle', lambda: manage_vehicle(self.__token)),
+            (label, lambda action=action: action(self.__token))
+            for label, action, allowed in ADMIN_SECTION
+            if allowed & self.__user.roles
         ]
 
     def __build_menu(self):
@@ -247,7 +258,7 @@ class App:
 
 
 def main():
-    App(is_admin=True).run()
+    App().run()
 
 
 if __name__ == '__main__':

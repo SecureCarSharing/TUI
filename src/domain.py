@@ -1,6 +1,7 @@
 import json
 import re
 from dataclasses import dataclass, field, fields
+from enum import Enum
 from typing import Optional
 
 from valid8 import validate
@@ -271,12 +272,26 @@ class AuthToken:
         return "*****"
 
 
+class Role(Enum):
+    ADMIN = 'ADMIN'
+    HR = 'HR'
+    FM = 'FM'
+
+    @staticmethod
+    def parse_all(raw) -> frozenset['Role']:
+        if not isinstance(raw, list):
+            return frozenset()
+        known = {role.value: role for role in Role}
+        return frozenset(known[item] for item in raw if isinstance(item, str) and item in known)
+
+
 @dataclass(frozen=True)
 class UserProfile:
     name: PersonName
     surname: PersonName
     email: Email
     phone: Optional[PhoneNumber] = None
+    roles: frozenset[Role] = frozenset()
 
     def __post_init__(self):
         validate('name', self.name, instance_of=PersonName)
@@ -284,6 +299,8 @@ class UserProfile:
         validate('email', self.email, instance_of=Email)
         if self.phone is not None:
             validate('phone', self.phone, instance_of=PhoneNumber)
+        validate('roles', self.roles, instance_of=frozenset,
+                 custom=lambda roles: all(isinstance(role, Role) for role in roles))
 
     def __str__(self):
         return f'{self.name} {self.surname} ({self.email})'

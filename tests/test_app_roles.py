@@ -1,0 +1,80 @@
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+import app
+from domain import AuthToken
+
+PROFILE = {
+    "name": "Mario",
+    "surname": "Rossi",
+    "email": "mario.rossi@example.com",
+    "phone": "3331234567",
+}
+
+LOGIN = ["0", "mario.rossi@example.com", "Sicura2026!@#", ""]
+EXIT = "3"
+
+
+def _client(profile):
+    client = MagicMock()
+    client.__enter__.return_value = client
+    client.__exit__.return_value = None
+    client.post.return_value = {"key": "tok-123"}
+    client.get.return_value = profile
+    return client
+
+
+def _run(inputs, profile):
+    answers = iter(inputs)
+    with (
+        patch.object(app.console, "clear"),
+        patch.object(app.console, "print"),
+        patch.object(app.console, "input", side_effect=lambda *a, **kw: next(answers)),
+        patch("app.HTTPClient", return_value=_client(profile)),
+        patch("app.print_menu") as print_menu,
+    ):
+        app.App().run()
+    return [call.args[0].plain for call in print_menu.call_args_list]
+
+
+@pytest.mark.parametrize(
+    "roles, visible",
+    [
+        (None, False),
+        ([], False),
+        (["HR"], False),
+        (["FM"], True),
+        (["ADMIN"], True),
+        (["ADMIN", "FM", "HR"], True),
+        (["SUPERUSER"], False),
+        ("ADMIN", False),
+    ],
+)
+def test_admin_section_depends_on_roles(roles, visible):
+    profile = PROFILE if roles is None else {**PROFILE, "roles": roles}
+
+    menus = _run(LOGIN + [EXIT], profile)
+
+    guest_menu, user_menu = menus[0], menus[-1]
+    assert "Admin" not in guest_menu
+    assert ("── Admin ──" in user_menu) is visible
+    assert user_menu.count("View all vehicles") == int(visible)
+    assert user_menu.count("Manage vehicle") == int(visible)
+
+
+def test_admin_section_hidden_after_logout():
+    menus = _run(LOGIN + ["2", "", "2"], {**PROFILE, "roles": ["ADMIN"]})
+
+    assert "── Admin ──" in menus[1]
+    assert "── Admin ──" not in menus[-1]
+
+
+def test_fleet_manager_entry_receives_token():
+    show_all = MagicMock()
+    section = (("View all vehicles", show_all, app.FLEET_ROLES),)
+
+    with patch.object(app, "ADMIN_SECTION", section):
+        _run(LOGIN + ["4", "", EXIT], {**PROFILE, "roles": ["FM"]})
+
+    show_all.assert_called_once_with(AuthToken("tok-123"))
