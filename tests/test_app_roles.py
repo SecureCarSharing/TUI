@@ -13,7 +13,7 @@ PROFILE = {
 }
 
 LOGIN = ["0", "mario.rossi@example.com", "Sicura2026!@#", ""]
-EXIT = "3"
+EXIT = "4"
 
 
 def _client(profile):
@@ -39,42 +39,49 @@ def _run(inputs, profile):
 
 
 @pytest.mark.parametrize(
-    "roles, visible",
+    "roles, fleet_visible, hr_visible",
     [
-        (None, False),
-        ([], False),
-        (["HR"], False),
-        (["FM"], True),
-        (["ADMIN"], True),
-        (["ADMIN", "FM", "HR"], True),
-        (["SUPERUSER"], False),
-        ("ADMIN", False),
+        (None, False, False),
+        ([], False, False),
+        (["HR"], False, True),
+        (["FM"], True, False),
+        (["ADMIN"], True, True),
+        (["ADMIN", "FM", "HR"], True, True),
+        (["SUPERUSER"], False, False),
+        ("ADMIN", False, False),
     ],
 )
-def test_admin_section_depends_on_roles(roles, visible):
+def test_admin_section_depends_on_roles(roles, fleet_visible, hr_visible):
     profile = PROFILE if roles is None else {**PROFILE, "roles": roles}
 
     menus = _run(LOGIN + [EXIT], profile)
 
     guest_menu, user_menu = menus[0], menus[-1]
     assert "Admin" not in guest_menu
-    assert ("── Admin ──" in user_menu) is visible
-    assert user_menu.count("View all vehicles") == int(visible)
-    assert user_menu.count("Manage vehicle") == int(visible)
+    assert ("── Admin ──" in user_menu) is (fleet_visible or hr_visible)
+    assert user_menu.count("View all vehicles") == int(fleet_visible)
+    assert user_menu.count("Manage vehicle") == int(fleet_visible)
+    assert user_menu.count("Manage users") == int(hr_visible)
 
 
 def test_admin_section_hidden_after_logout():
-    menus = _run(LOGIN + ["2", "", "2"], {**PROFILE, "roles": ["ADMIN"]})
+    menus = _run(LOGIN + ["3", "", "2"], {**PROFILE, "roles": ["ADMIN"]})
 
     assert "── Admin ──" in menus[1]
     assert "── Admin ──" not in menus[-1]
 
 
-def test_fleet_manager_entry_receives_token():
+def test_fleet_manager_and_hr_entries_receive_token():
     show_all = MagicMock()
-    section = (("View all vehicles", show_all, app.FLEET_ROLES),)
+    manage_users = MagicMock()
+    section = (
+        ("View all vehicles", show_all, app.FLEET_ROLES),
+        ("Manage users", manage_users, app.HR_ROLES),
+    )
 
     with patch.object(app, "ADMIN_SECTION", section):
-        _run(LOGIN + ["4", "", EXIT], {**PROFILE, "roles": ["FM"]})
+        _run(LOGIN + ["5", "", EXIT], {**PROFILE, "roles": ["FM"]})
+        _run(LOGIN + ["5", "", EXIT], {**PROFILE, "roles": ["HR"]})
 
     show_all.assert_called_once_with(AuthToken("tok-123"))
+    manage_users.assert_called_once_with(AuthToken("tok-123"))

@@ -31,7 +31,7 @@ class TestAppAuthFlows:
                 "",  # Press Enter
                 "1",  # Show my profile
                 "",  # Press Enter
-                "2",  # Logout
+                "3",  # Logout
                 "",  # Press Enter
                 "2",  # Exit (guest menu)
             ]
@@ -104,7 +104,7 @@ class TestAppAuthFlows:
                 "AltraPass2026!",
                 "AltraPass2026!",
                 "",  # Press Enter
-                "3",  # Exit (authenticated menu)
+                "4",  # Exit (authenticated menu)
             ]
         )
         client = _mock_client_factory(
