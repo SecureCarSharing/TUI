@@ -13,7 +13,7 @@ PROFILE = {
 }
 
 LOGIN = ["0", "mario.rossi@example.com", "Sicura2026!@#", ""]
-EXIT = "3"
+EXIT = "4"
 
 
 def _client(profile):
@@ -64,7 +64,7 @@ def test_admin_section_depends_on_roles(roles, visible):
 
 
 def test_admin_section_hidden_after_logout():
-    menus = _run(LOGIN + ["2", "", "2"], {**PROFILE, "roles": ["ADMIN"]})
+    menus = _run(LOGIN + ["3", "", "2"], {**PROFILE, "roles": ["ADMIN"]})
 
     assert "── Admin ──" in menus[1]
     assert "── Admin ──" not in menus[-1]
@@ -75,6 +75,6 @@ def test_fleet_manager_entry_receives_token():
     section = (("View all vehicles", show_all, app.FLEET_ROLES),)
 
     with patch.object(app, "ADMIN_SECTION", section):
-        _run(LOGIN + ["4", "", EXIT], {**PROFILE, "roles": ["FM"]})
+        _run(LOGIN + ["5", "", EXIT], {**PROFILE, "roles": ["FM"]})
 
     show_all.assert_called_once_with(AuthToken("tok-123"))

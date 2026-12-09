@@ -1,6 +1,8 @@
 import json
+import math
 import re
 from dataclasses import dataclass, field, fields
+from datetime import datetime
 from enum import Enum
 from typing import Optional
 
@@ -141,6 +143,72 @@ class Vehicle:
 
     def __str__(self):
         return f'{self.brand} | {self.model} | {self.plate} | {self.address}'
+
+
+@dataclass(frozen=True)
+class Money:
+    cents: int
+
+    def __post_init__(self):
+        validate('cents', self.cents, instance_of=int, min_value=0, max_value=1_000_000,
+                 custom=lambda v: not isinstance(v, bool), help_msg='Invalid amount')
+
+    def __str__(self):
+        return f'€{self.cents // 100}.{self.cents % 100:02}'
+
+
+class ReservationStatus(Enum):
+    RESERVED = 'RESERVED'
+    ACTIVE = 'ACTIVE'
+    COMPLETED = 'COMPLETED'
+    CANCELLED = 'CANCELLED'
+
+    def __str__(self):
+        return {'RESERVED': 'Reserved', 'ACTIVE': 'In progress',
+                'COMPLETED': 'Completed', 'CANCELLED': 'Cancelled'}[self.value]
+
+
+def _is_positive_id(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _is_aware(value) -> bool:
+    return isinstance(value, datetime) and value.utcoffset() is not None
+
+
+@dataclass(frozen=True)
+class Reservation:
+    id: int
+    vehicle_id: int
+    vehicle: Vehicle
+    status: ReservationStatus
+    tariff: Money
+    created_at: datetime
+    pickup_address: Address = AddressField()
+    dropoff_address: Optional[Address] = AddressField(null=True)
+    expires_at: Optional[datetime] = None
+    starts_at: Optional[datetime] = None
+    ends_at: Optional[datetime] = None
+    total: Optional[Money] = None
+
+    def __post_init__(self):
+        validate('id', self.id, custom=_is_positive_id, help_msg='Invalid reservation ID')
+        validate('vehicle_id', self.vehicle_id, custom=_is_positive_id, help_msg='Invalid vehicle ID')
+        validate('vehicle', self.vehicle, instance_of=Vehicle)
+        validate('status', self.status, custom=lambda v: isinstance(v, ReservationStatus),
+                 help_msg='Invalid status')
+        validate('tariff', self.tariff, instance_of=Money)
+        validate('created_at', self.created_at, custom=_is_aware, help_msg='Invalid date')
+        for name in ('expires_at', 'starts_at', 'ends_at'):
+            if getattr(self, name) is not None:
+                validate(name, getattr(self, name), custom=_is_aware, help_msg='Invalid date')
+        if self.total is not None:
+            validate('total', self.total, instance_of=Money)
+
+    def seconds_left(self, now: datetime) -> int:
+        if self.status is not ReservationStatus.RESERVED or self.expires_at is None:
+            return 0
+        return max(0, math.ceil((self.expires_at - now).total_seconds()))
 
 
 _EMAIL_REGEX = re.compile(
