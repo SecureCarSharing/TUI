@@ -17,15 +17,17 @@ from domain import (
 )
 from http_client import HTTPClient, HTTPError
 from menu import Menu, MenuHeader
-from reservation_views import show_my_reservations
+from reservation_views import manage_reservations, show_my_reservations
 from ui import InputMismatchError, console, print_error, print_menu, read_int
 from vehicle_views import http_error_message, manage_vehicle, show_all_vehicles, show_vehicles
 
 FLEET_ROLES = frozenset({Role.ADMIN, Role.FM})
+RESERVATION_ROLES = frozenset({Role.ADMIN})
 
 ADMIN_SECTION = (
     ('View all vehicles', show_all_vehicles, FLEET_ROLES),
     ('Manage vehicle', manage_vehicle, FLEET_ROLES),
+    ('Manage reservations', manage_reservations, RESERVATION_ROLES),
 )
 
 

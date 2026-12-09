@@ -4,6 +4,7 @@ class FakeHTTPClient:
         self.requested = []
         self.sent = []
         self.tokens = []
+        self.params = []
 
     def __enter__(self):
         return self
@@ -11,8 +12,9 @@ class FakeHTTPClient:
     def __exit__(self, *exc):
         return False
 
-    def get(self, url):
+    def get(self, url, params=None):
         self.requested.append(url)
+        self.params.append(params)
         return self.response
 
     def post(self, url, payload):

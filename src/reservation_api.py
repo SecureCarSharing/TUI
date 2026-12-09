@@ -3,7 +3,7 @@ from datetime import datetime
 from valid8 import ValidationError
 
 from config import API_URL
-from domain import AuthToken, Money, Reservation, ReservationStatus
+from domain import AuthToken, Money, Reservation, ReservationFilters, ReservationStatus, ReservationUser
 from http_client import HTTPClient, HTTPError
 from vehicle_api import parse_vehicle
 
@@ -20,6 +20,16 @@ def _cancel_url(reservation_id: int) -> str:
     return f"{_url(reservation_id)}cancel/"
 
 
+def _admin_url(reservation_id: int | None = None) -> str:
+    if reservation_id is None:
+        return f"{API_URL}/admin/reservations/"
+    return f"{API_URL}/admin/reservations/{reservation_id}/"
+
+
+def _admin_cancel_url(reservation_id: int) -> str:
+    return f"{_admin_url(reservation_id)}cancel/"
+
+
 def _datetime(value) -> datetime | None:
     if value is None:
         return None
@@ -28,9 +38,14 @@ def _datetime(value) -> datetime | None:
     return datetime.fromisoformat(value)
 
 
+def parse_user(data: dict) -> ReservationUser:
+    return ReservationUser(id=data["id"], email=data["email"], name=data["name"], surname=data["surname"])
+
+
 def parse_reservation(data: dict) -> Reservation:
     vehicle = data["vehicle"]
     total = data["total_cents"]
+    user = data.get("user")
     return Reservation(
         id=data["id"],
         vehicle_id=vehicle["id"],
@@ -44,6 +59,7 @@ def parse_reservation(data: dict) -> Reservation:
         starts_at=_datetime(data["starts_at"]),
         ends_at=_datetime(data["ends_at"]),
         total=None if total is None else Money(total),
+        user=None if user is None else parse_user(user),
     )
 
 
@@ -54,12 +70,15 @@ def _parsed(data) -> Reservation:
         raise HTTPError("Invalid response") from e
 
 
-def list_mine(token: AuthToken) -> list[dict]:
-    with HTTPClient(token=token) as client:
-        items = client.get(_url())
+def _as_list(items) -> list[dict]:
     if not isinstance(items, list):
         raise HTTPError("Invalid response")
     return items
+
+
+def list_mine(token: AuthToken) -> list[dict]:
+    with HTTPClient(token=token) as client:
+        return _as_list(client.get(_url()))
 
 
 def change_vehicle(token: AuthToken, reservation_id: int, vehicle_id: int) -> Reservation:
@@ -71,4 +90,21 @@ def change_vehicle(token: AuthToken, reservation_id: int, vehicle_id: int) -> Re
 def cancel(token: AuthToken, reservation_id: int) -> Reservation:
     with HTTPClient(token=token) as client:
         data = client.patch(_cancel_url(reservation_id), {})
+    return _parsed(data)
+
+
+def list_all(token: AuthToken, filters: ReservationFilters) -> list[dict]:
+    with HTTPClient(token=token) as client:
+        return _as_list(client.get(_admin_url(), params=filters.to_params()))
+
+
+def admin_update(token: AuthToken, reservation_id: int, changes: dict) -> Reservation:
+    with HTTPClient(token=token) as client:
+        data = client.patch(_admin_url(reservation_id), changes)
+    return _parsed(data)
+
+
+def admin_cancel(token: AuthToken, reservation_id: int) -> Reservation:
+    with HTTPClient(token=token) as client:
+        data = client.patch(_admin_cancel_url(reservation_id), {})
     return _parsed(data)

@@ -78,3 +78,13 @@ def test_fleet_manager_entry_receives_token():
         _run(LOGIN + ["5", "", EXIT], {**PROFILE, "roles": ["FM"]})
 
     show_all.assert_called_once_with(AuthToken("tok-123"))
+
+
+@pytest.mark.parametrize(
+    "roles, visible",
+    [([], False), (["FM"], False), (["HR"], False), (["ADMIN"], True), (["ADMIN", "FM"], True)],
+)
+def test_manage_reservations_only_for_admin(roles, visible):
+    menus = _run(LOGIN + [EXIT], {**PROFILE, "roles": roles})
+
+    assert menus[-1].count("Manage reservations") == int(visible)

@@ -2,7 +2,7 @@ import json
 import math
 import re
 from dataclasses import dataclass, field, fields
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Optional
 
@@ -177,6 +177,23 @@ def _is_aware(value) -> bool:
 
 
 @dataclass(frozen=True)
+class ReservationUser:
+    id: int
+    email: str
+    name: str
+    surname: str
+
+    def __post_init__(self):
+        validate('id', self.id, custom=_is_positive_id, help_msg='Invalid user ID')
+        for name in ('email', 'name', 'surname'):
+            validate(name, getattr(self, name), instance_of=str, max_len=150)
+
+    def __str__(self):
+        full_name = f'{self.name} {self.surname}'.strip()
+        return f'{full_name} <{self.email}>' if full_name else self.email
+
+
+@dataclass(frozen=True)
 class Reservation:
     id: int
     vehicle_id: int
@@ -190,6 +207,7 @@ class Reservation:
     starts_at: Optional[datetime] = None
     ends_at: Optional[datetime] = None
     total: Optional[Money] = None
+    user: Optional[ReservationUser] = None
 
     def __post_init__(self):
         validate('id', self.id, custom=_is_positive_id, help_msg='Invalid reservation ID')
@@ -204,11 +222,62 @@ class Reservation:
                 validate(name, getattr(self, name), custom=_is_aware, help_msg='Invalid date')
         if self.total is not None:
             validate('total', self.total, instance_of=Money)
+        if self.user is not None:
+            validate('user', self.user, instance_of=ReservationUser)
 
     def seconds_left(self, now: datetime) -> int:
         if self.status is not ReservationStatus.RESERVED or self.expires_at is None:
             return 0
         return max(0, math.ceil((self.expires_at - now).total_seconds()))
+
+    def is_open(self, now: datetime) -> bool:
+        return self.status is ReservationStatus.ACTIVE or self.seconds_left(now) > 0
+
+
+TARIFF_RANGE = (1, 99)
+
+
+def validate_tariff(cents: int) -> int:
+    validate('tariff', cents, instance_of=int, min_value=TARIFF_RANGE[0], max_value=TARIFF_RANGE[1],
+             custom=lambda v: not isinstance(v, bool),
+             help_msg=f'The tariff must be between {TARIFF_RANGE[0]} and {TARIFF_RANGE[1]} cents per minute')
+    return cents
+
+
+@dataclass(frozen=True)
+class ReservationFilters:
+    user: str = ''
+    vehicle: str = ''
+    status: Optional[ReservationStatus] = None
+    date_from: Optional[date] = None
+    date_to: Optional[date] = None
+
+    def __post_init__(self):
+        for name in ('user', 'vehicle'):
+            validate(name, getattr(self, name), instance_of=str, max_len=100)
+        if self.status is not None:
+            validate('status', self.status, custom=lambda v: isinstance(v, ReservationStatus),
+                     help_msg='Invalid status')
+        for name in ('date_from', 'date_to'):
+            value = getattr(self, name)
+            if value is not None:
+                validate(name, value, custom=lambda v: type(v) is date, help_msg='Invalid date')
+        if self.date_from is not None and self.date_to is not None:
+            validate('date_to', self.date_to, min_value=self.date_from,
+                     help_msg='The end date must not be before the start date')
+
+    def to_params(self) -> dict[str, str]:
+        params = {
+            'user': self.user.strip(),
+            'vehicle': self.vehicle.strip(),
+            'status': self.status.value if self.status else '',
+            'date_from': self.date_from.isoformat() if self.date_from else '',
+            'date_to': self.date_to.isoformat() if self.date_to else '',
+        }
+        return {key: value for key, value in params.items() if value}
+
+    def is_empty(self) -> bool:
+        return not self.to_params()
 
 
 _EMAIL_REGEX = re.compile(
