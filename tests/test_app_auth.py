@@ -29,9 +29,9 @@ class TestAppAuthFlows:
                 "mario.rossi@example.com",
                 "Sicura2026!@#",
                 "",  # Press Enter
-                "1",  # Show my profile
+                "2",  # Show my profile
                 "",  # Press Enter
-                "3",  # Logout
+                "4",  # Logout
                 "",  # Press Enter
                 "2",  # Exit (guest menu)
             ]
@@ -104,7 +104,7 @@ class TestAppAuthFlows:
                 "AltraPass2026!",
                 "AltraPass2026!",
                 "",  # Press Enter
-                "4",  # Exit (authenticated menu)
+                "5",  # Exit (authenticated menu)
             ]
         )
         client = _mock_client_factory(

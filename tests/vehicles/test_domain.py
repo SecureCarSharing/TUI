@@ -1,6 +1,7 @@
 import pytest
-
-from domain import CarPlate, Brand, ModelName, Address, Plate, Name
+import json
+import pytest
+from domain import CarPlate, Brand, ModelName, Address, Plate, Name, AddressField
 
 ADDRESS = {"street": "Via Roma 1", "city": "Milano", "zip_code": "20100"}
 
@@ -81,11 +82,6 @@ def test_name_no_string():
     with pytest.raises(TypeError):
         Name(123)
 
-import json
-
-import pytest
-
-from domain import Address, AddressField
 
 ADDRESS_DATA = {"street": "Via Roma 1", "city": "Milano", "zip_code": "20100"}
 
