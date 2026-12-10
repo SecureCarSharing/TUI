@@ -8,6 +8,9 @@ import reservation_views as view
 import ui
 from domain import AuthToken, ReservationFilters, ReservationStatus
 from http_client import HTTPError
+import time_machine
+from datetime import datetime, timezone
+
 
 TOKEN = AuthToken("tok-123")
 NOW = datetime(2026, 12, 7, 10, 0, tzinfo=timezone.utc)
@@ -141,6 +144,10 @@ def test_read_filters_empty(answer):
     answer()
     assert view.read_filters().is_empty()
 
+
+@time_machine.travel(datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc), tick=False)
+def test_now_congelato():
+    assert view._now() == datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
 
 @pytest.mark.parametrize("prompt, value", [
     ("Status (reserved, active, completed, cancelled): ", "lost"),
