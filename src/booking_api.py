@@ -16,7 +16,7 @@ def _parsed(data) -> Reservation:
     try:
         return parse_reservation(data)
     except PARSE_ERRORS as e:
-        raise HTTPError("Invalid response") from e
+        raise HTTPError("Unexpected server response: check 'Show my reservations'.") from e
 
 
 def book(token: AuthToken, vehicle_id: int) -> Reservation:

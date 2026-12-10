@@ -170,7 +170,7 @@ def test_wrong_id(screen, answer, server, raw, message):
 
 
 @pytest.mark.parametrize("status, message", [
-    (400, "The vehicle is no longer available: choose another one."),
+    (400, "The selected vehicle does not exist."),
     (409, "The vehicle has just been booked, or you already have an open reservation."),
     (401, "Session expired: please log in again."),
     (None, "Richiesta non riuscita"),
@@ -231,6 +231,7 @@ def test_closed_or_invalid_reservations_are_ignored(screen, answer, server, item
 
 @pytest.mark.parametrize("status, message", [
     (401, "Session expired: please log in again."),
+    (400, "Richiesta non riuscita"),
     (None, "Richiesta non riuscita"),
 ])
 def test_reservations_load_error(screen, answer, server, status, message):
@@ -282,6 +283,33 @@ def test_start_error(screen, answer, server, status, message):
     assert f"Error: {message}" in out
     assert "started at" not in out
     assert server.started == [(TOKEN, 5)]
+
+
+def test_start_rejected_right_after_booking(screen, answer, server):
+    server.start_error = HTTPError("Richiesta non riuscita", status_code=409)
+    answer("9", "y")
+
+    view.book_vehicle(TOKEN)
+
+    out = screen.export_text()
+    assert "Reservation #7 confirmed." in out
+    assert "Error: The reservation has expired or has already been started." in out
+    assert "started at" not in out
+    assert server.booked == [(TOKEN, 9)]
+    assert server.started == [(TOKEN, 7)]
+
+
+def test_unexpected_booking_response_points_to_my_reservations(screen, answer, server, monkeypatch):
+    monkeypatch.setattr(view.booking_api, "book", lambda token, vehicle_id: view.booking_api._parsed({}))
+    asked = answer("9")
+
+    view.book_vehicle(TOKEN)
+
+    out = screen.export_text()
+    assert "Error: Unexpected server response: check 'Show my reservations'." in out
+    assert "confirmed" not in out
+    assert asked == [ID_PROMPT]
+    assert server.started == []
 
 
 def test_now_is_utc():

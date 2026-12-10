@@ -10,7 +10,7 @@ from reservation_views import list_available_vehicles
 from ui import console, print_error, read_str
 
 BOOK_ERRORS = {
-    400: 'The vehicle is no longer available: choose another one.',
+    400: 'The selected vehicle does not exist.',
     401: 'Session expired: please log in again.',
     409: 'The vehicle has just been booked, or you already have an open reservation.',
 }
@@ -76,7 +76,8 @@ def book_vehicle(token: AuthToken):
         with console.status('Loading your reservations...'):
             current = _open_reservation(token)
     except HTTPError as e:
-        print_error(f'Could not load reservations: {BOOK_ERRORS.get(e.status_code, str(e))}')
+        reason = BOOK_ERRORS[401] if e.status_code == 401 else str(e)
+        print_error(f'Could not load reservations: {reason}')
         return
 
     if current is not None and current.status is ReservationStatus.ACTIVE:

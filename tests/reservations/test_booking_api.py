@@ -86,5 +86,5 @@ def test_start(fake_client):
 def test_invalid_response(fake_client, response, call):
     fake_client(response)
 
-    with pytest.raises(HTTPError, match="Invalid response"):
+    with pytest.raises(HTTPError, match="Unexpected server response"):
         call()
