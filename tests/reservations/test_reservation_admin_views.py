@@ -321,3 +321,88 @@ def test_back(screen, answer, server):
     view.manage_reservations(TOKEN)
 
     assert server.updated == server.cancelled == []
+
+
+@pytest.mark.parametrize("picked", [8, 6])
+def test_cancel_only_open_reservations(screen, answer, server, picked):
+    server.items = [reservation(), reservation(id=6, status="CANCELLED", ends_at=NOW.isoformat())]
+    asked = answer(choice=1, picked=picked)
+
+    view.manage_reservations(TOKEN)
+
+    assert server.cancelled == []
+    assert "Choose, from the table above" in screen.export_text()
+    assert _cancel_prompt(7) not in asked
+
+
+@pytest.mark.parametrize("choice", [0, 1])
+def test_pick_reservation_expired_meanwhile(screen, answer, server, monkeypatch, choice):
+    server.items = [reservation()]
+    asked = answer(choice=choice)
+
+    def slow_admin(prompt):
+        monkeypatch.setattr(view, "_now", lambda: NOW + timedelta(minutes=2))
+        return 7
+
+    monkeypatch.setattr(view, "read_id", slow_admin)
+
+    view.manage_reservations(TOKEN)
+
+    assert server.updated == server.cancelled == []
+    assert "Choose, from the table above" in screen.export_text()
+    assert asked == list(NO_FILTERS)
+
+
+def test_edit_tariff_conflict(screen, answer, server):
+    server.items = [reservation(status="ACTIVE")]
+    server.error = HTTPError("Richiesta non riuscita", status_code=409)
+    answer({_tariff_prompt(25): "10"}, choice=0, picked=7)
+
+    view.manage_reservations(TOKEN)
+
+    out = screen.export_text()
+    assert "Error: The reservation can no longer be changed." in out
+    assert "vehicle is no longer available" not in out
+
+
+def test_edit_when_vehicles_cannot_be_loaded(screen, answer, server, monkeypatch):
+    server.items = [reservation()]
+    asked = answer({_tariff_prompt(25): "20"}, choice=0, picked=7)
+
+    def unavailable(token):
+        raise HTTPError("Richiesta non riuscita", status_code=401)
+
+    monkeypatch.setattr(view.vehicle_api, "list_available", unavailable)
+
+    view.manage_reservations(TOKEN)
+
+    out = screen.export_text()
+    assert "Could not load vehicles: Session expired: please log in again." in out
+    assert "No other vehicle is available" not in out
+    assert VEHICLE_PROMPT not in asked
+    assert server.updated == [(7, {"cents_per_minute": 20})]
+
+
+def test_list_marks_only_open_ones_editable(screen, answer, server):
+    server.items = [reservation(id=9), reservation(id=8, status="ACTIVE", user=None),
+                    reservation(id=6, status="COMPLETED")]
+    answer(choice=2)
+
+    view.manage_reservations(TOKEN)
+
+    out = screen.export_text()
+    assert "3 reservation(s)" in out
+    assert "Reserved (expires in 1:30)" in out
+    assert "In progress" in out
+    assert "0) Edit a reservation" in out
+    assert "1) Cancel a reservation" in out
+
+
+def test_cancel_ride_without_user_info(screen, answer, server):
+    server.items = [reservation(status="ACTIVE", user=None)]
+    answer({_cancel_prompt(7): "y"}, choice=1, picked=7)
+
+    view.manage_reservations(TOKEN)
+
+    assert "The ride of the user is in progress" in screen.export_text()
+    assert server.cancelled == [7]

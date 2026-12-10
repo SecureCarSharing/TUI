@@ -80,6 +80,29 @@ def test_fleet_manager_entry_receives_token():
     show_all.assert_called_once_with(AuthToken("tok-123"))
 
 
+@pytest.mark.parametrize("roles", [[], ["HR"], ["FM"], ["ADMIN"]])
+def test_my_reservations_entry_for_every_user(roles):
+    with patch.object(app, "show_my_reservations") as show_mine:
+        menus = _run(LOGIN + ["1", "", EXIT], {**PROFILE, "roles": roles})
+
+    assert "Admin" not in menus[0]
+    assert menus[0].count("Show my reservations") == 0
+    assert menus[-1].count("1) Show my reservations") == 1
+    show_mine.assert_called_once_with(AuthToken("tok-123"))
+
+
+def test_manage_reservations_entry_receives_token():
+    manage = MagicMock()
+    section = tuple((label, manage if action is app.manage_reservations else action, roles)
+                    for label, action, roles in app.ADMIN_SECTION)
+
+    with patch.object(app, "ADMIN_SECTION", section):
+        menus = _run(LOGIN + ["7", "", EXIT], {**PROFILE, "roles": ["ADMIN"]})
+
+    assert "7) Manage reservations" in menus[-1]
+    manage.assert_called_once_with(AuthToken("tok-123"))
+
+
 @pytest.mark.parametrize(
     "roles, visible",
     [([], False), (["FM"], False), (["HR"], False), (["ADMIN"], True), (["ADMIN", "FM"], True)],
