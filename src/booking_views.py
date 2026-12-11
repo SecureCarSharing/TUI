@@ -6,7 +6,7 @@ import booking_api
 import reservation_api
 from domain import AuthToken, Reservation, ReservationStatus
 from http_client import HTTPError
-from reservation_views import list_available_vehicles
+from reservation_views import end_ride, list_available_vehicles
 from ui import console, print_error, read_str
 
 BOOK_ERRORS = {
@@ -81,7 +81,9 @@ def book_vehicle(token: AuthToken):
         return
 
     if current is not None and current.status is ReservationStatus.ACTIVE:
-        console.print(f'[yellow]Your ride #{current.id} with {escape(_vehicle(current))} is in progress.[/]')
+        console.print(f'[yellow]Your ride #{current.id} with {escape(_vehicle(current))} is in progress: '
+                      'end it before booking another vehicle.[/]')
+        end_ride(token, current)
         return
     if current is not None:
         _print_reservation(current)

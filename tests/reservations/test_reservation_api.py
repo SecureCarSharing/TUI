@@ -57,6 +57,7 @@ def test_urls():
     assert reservation_api._url(5).endswith("/reservations/5/")
     assert reservation_api._cancel_url(5).endswith("/reservations/5/cancel/")
     assert "/admin/" not in reservation_api._cancel_url(5)
+    assert reservation_api._end_url(5).endswith("/reservations/5/end/")
 
 
 def test_parse_reserved():
@@ -163,9 +164,23 @@ def test_cancel(fake_client):
     assert fake.tokens == [TOKEN]
 
 
+def test_end(fake_client):
+    fake = fake_client(COMPLETED)
+
+    ended = reservation_api.end(TOKEN, 7, Address(**OTHER_ADDRESS))
+
+    assert ended.status is ReservationStatus.COMPLETED
+    assert ended.total == Money(125)
+    assert ended.dropoff_address == Address(**OTHER_ADDRESS)
+    assert fake.requested == [reservation_api._end_url(7)]
+    assert fake.sent == [{"dropoff_address": OTHER_ADDRESS}]
+    assert fake.tokens == [TOKEN]
+
+
 @pytest.mark.parametrize("call", [
     lambda: reservation_api.change_vehicle(TOKEN, 7, 9),
     lambda: reservation_api.cancel(TOKEN, 7),
+    lambda: reservation_api.end(TOKEN, 7, Address(**OTHER_ADDRESS)),
 ])
 @pytest.mark.parametrize("response", [{"id": 7}, [], None, {**DATA, "status": "LOST"}])
 def test_invalid_response(fake_client, call, response):
@@ -178,6 +193,7 @@ def test_invalid_response(fake_client, call, response):
     lambda: reservation_api.list_mine(TOKEN),
     lambda: reservation_api.change_vehicle(TOKEN, 7, 9),
     lambda: reservation_api.cancel(TOKEN, 7),
+    lambda: reservation_api.end(TOKEN, 7, Address(**OTHER_ADDRESS)),
 ])
 def test_http_errors_propagate(monkeypatch, call):
     class Failing(FakeHTTPClient):

@@ -6,7 +6,7 @@ from rich.console import Console
 
 import reservation_views as view
 import ui
-from domain import AuthToken
+from domain import Address, AuthToken
 from http_client import HTTPError
 
 TOKEN = AuthToken("tok-123")
@@ -15,9 +15,13 @@ ADDRESS = {"street": "Via Roma 1", "city": "Milano", "zip_code": "20100"}
 OTHER_ADDRESS = {"street": "Via Po 2", "city": "Torino", "zip_code": "10121"}
 
 CHANGE, CANCEL, BACK = 0, 1, 2
+END, RIDE_BACK = 0, 1
 MENU_PROMPT = "[bold cyan]Enter your choice:[/] "
 VEHICLE_PROMPT = "ID of the new vehicle: "
 CANCEL_PROMPT = "Cancel reservation #7 (FIAT Panda (AB123CD))? (y/N) "
+END_PROMPT = "End ride #7 (FIAT Panda (AB123CD))? (y/N) "
+DROPOFF_PROMPTS = ["Drop-off street: ", "Drop-off city: ", "Drop-off ZIP code: "]
+DROPOFF = ["Via Po 2", "Torino", "10121"]
 
 VEHICLES = [
     {"id": 9, "brand": "Volkswagen", "model": "Golf", "plate": "EF 456 GH", "address": OTHER_ADDRESS},
@@ -82,9 +86,11 @@ def answer(monkeypatch):
             asked.append(prompt)
             return picked
 
+        replies = list(confirm) if isinstance(confirm, list) else None
+
         def read_str(prompt):
             asked.append(prompt)
-            return confirm
+            return confirm if replies is None else replies.pop(0)
 
         monkeypatch.setattr(view, "read_int", read_int)
         monkeypatch.setattr(view, "read_id", read_id)
@@ -98,7 +104,7 @@ def server(monkeypatch):
     class Server:
         def __init__(self):
             self.items, self.vehicles, self.error = [], VEHICLES, None
-            self.listed, self.changed, self.cancelled = [], [], []
+            self.listed, self.changed, self.cancelled, self.ended = [], [], [], []
 
         def list_mine(self, token):
             self.listed.append(token)
@@ -128,10 +134,20 @@ def server(monkeypatch):
             return view.reservation_api.parse_reservation(
                 {**item, "status": "CANCELLED", "expires_at": None, "ends_at": NOW.isoformat()})
 
+        def end(self, token, reservation_id, dropoff_address):
+            self.ended.append((token, reservation_id, dropoff_address))
+            if self.error:
+                raise self.error
+            item = next(i for i in self.items if i["id"] == reservation_id)
+            return view.reservation_api.parse_reservation(
+                {**item, "status": "COMPLETED", "ends_at": NOW.isoformat(), "total_cents": 250,
+                 "dropoff_address": OTHER_ADDRESS})
+
     fake = Server()
     monkeypatch.setattr(view.reservation_api, "list_mine", fake.list_mine)
     monkeypatch.setattr(view.reservation_api, "change_vehicle", fake.change_vehicle)
     monkeypatch.setattr(view.reservation_api, "cancel", fake.cancel)
+    monkeypatch.setattr(view.reservation_api, "end", fake.end)
     monkeypatch.setattr(view.vehicle_api, "list_available", fake.list_available)
     return fake
 
@@ -171,7 +187,7 @@ def test_list_reserved(screen, answer, server):
 
 def test_list_ride_in_progress(screen, answer, server):
     server.items = [reservation(status="ACTIVE")]
-    asked = answer()
+    asked = answer(choice=RIDE_BACK)
 
     view.show_my_reservations(TOKEN)
 
@@ -180,7 +196,7 @@ def test_list_ride_in_progress(screen, answer, server):
     assert "expires in" not in out
     assert f"{when(NOW - timedelta(minutes=10))} → -" in out
     assert "€0.25/min" in out
-    assert asked == []
+    assert asked == [MENU_PROMPT]
 
 
 def test_list_completed(screen, answer, server):
@@ -458,3 +474,89 @@ def test_invalid_choice(screen, answer, server, choice):
     with pytest.raises(ValueError):
         view.show_my_reservations(TOKEN)
     assert server.changed == server.cancelled == []
+
+
+def test_menu_for_ride_in_progress(screen, answer, server):
+    server.items = [reservation(status="ACTIVE"), reservation(id=8, status="COMPLETED")]
+    asked = answer(choice=RIDE_BACK)
+
+    view.show_my_reservations(TOKEN)
+
+    out = screen.export_text()
+    assert "Ride #7: what do you want to do?" in out
+    assert "0) End ride" in out
+    assert "1) Back" in out
+    assert "Change vehicle" not in out and "Cancel reservation" not in out
+    assert asked == [MENU_PROMPT]
+    assert server.ended == []
+
+
+@pytest.mark.parametrize("confirm", ["y", "Y"])
+def test_end_ride(screen, answer, server, confirm):
+    server.items = [reservation(status="ACTIVE")]
+    asked = answer(choice=END, confirm=[confirm, *DROPOFF])
+
+    view.show_my_reservations(TOKEN)
+
+    assert server.ended == [(TOKEN, 7, Address("Via Po 2", "Torino", "10121"))]
+    assert asked == [MENU_PROMPT, END_PROMPT, *DROPOFF_PROMPTS]
+    out = screen.export_text()
+    assert "Where are you leaving the vehicle?" in out
+    assert (f"Ride #7 ended at {when(NOW)}. Total: €2.50. "
+            "FIAT Panda (AB123CD) left at Via Po 2, 10121 Torino.") in out
+
+
+@pytest.mark.parametrize("confirm", ["", "n", "yes"])
+def test_end_ride_declined(screen, answer, server, confirm):
+    server.items = [reservation(status="ACTIVE")]
+    asked = answer(choice=END, confirm=[confirm])
+
+    view.show_my_reservations(TOKEN)
+
+    assert server.ended == []
+    assert asked == [MENU_PROMPT, END_PROMPT]
+    assert "The ride continues." in screen.export_text()
+
+
+@pytest.mark.parametrize("dropoff, message", [
+    (["", "Torino", "10121"], "Street and city are required"),
+    (["Via Po 2", "  ", "10121"], "Street and city are required"),
+    (["Via Po 2", "Torino", "1012"], "Invalid ZIP code"),
+])
+def test_end_ride_invalid_dropoff(screen, answer, server, dropoff, message):
+    server.items = [reservation(status="ACTIVE")]
+    answer(choice=END, confirm=["y", *dropoff])
+
+    with pytest.raises(ValueError, match=message):
+        view.show_my_reservations(TOKEN)
+    assert server.ended == []
+
+
+@pytest.mark.parametrize("status, message", [
+    (400, "The server rejected the drop-off address."),
+    (409, "This ride is already over or was cancelled."),
+    (404, "Reservation not found."),
+    (401, "Session expired: please log in again."),
+    (None, "Richiesta non riuscita"),
+])
+def test_end_ride_error(screen, answer, server, status, message):
+    server.items = [reservation(status="ACTIVE")]
+    server.error = HTTPError("Richiesta non riuscita", status_code=status)
+    answer(choice=END, confirm=["y", *DROPOFF])
+
+    view.show_my_reservations(TOKEN)
+
+    out = screen.export_text()
+    assert f"Error: {message}" in out
+    assert "ended at" not in out
+    assert len(server.ended) == 1
+
+
+@pytest.mark.parametrize("choice", [2, -1])
+def test_invalid_ride_choice(screen, answer, server, choice):
+    server.items = [reservation(status="ACTIVE")]
+    answer(choice=choice)
+
+    with pytest.raises(ValueError):
+        view.show_my_reservations(TOKEN)
+    assert server.ended == []

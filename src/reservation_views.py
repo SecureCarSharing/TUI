@@ -130,15 +130,19 @@ def show_my_reservations(token: AuthToken):
     if not reservations:
         return
 
-    current = next((r for r in reservations if r.status is ReservationStatus.RESERVED), None)
-    if current is None or current.seconds_left(_now()) == 0:
+    now = _now()
+    current = next((r for r in reservations if r.is_open(now)), None)
+    if current is None:
         return
 
-    menu = (Menu.builder(MenuHeader(f'Reservation #{current.id}: what do you want to do?'))
-            .with_entry('Change vehicle', lambda: change_vehicle(token, current))
-            .with_entry('Cancel reservation', lambda: cancel_reservation(token, current))
-            .with_entry('Back', lambda: None)
-            .build())
+    if current.status is ReservationStatus.ACTIVE:
+        builder = (Menu.builder(MenuHeader(f'Ride #{current.id}: what do you want to do?'))
+                   .with_entry('End ride', lambda: end_ride(token, current)))
+    else:
+        builder = (Menu.builder(MenuHeader(f'Reservation #{current.id}: what do you want to do?'))
+                   .with_entry('Change vehicle', lambda: change_vehicle(token, current))
+                   .with_entry('Cancel reservation', lambda: cancel_reservation(token, current)))
+    menu = builder.with_entry('Back', lambda: None).build()
     console.print()
     print_menu(Text(menu.textual_menu().strip()), 'Manage reservation')
     menu.user_choice(read_int('[bold cyan]Enter your choice:[/] '))
@@ -209,6 +213,32 @@ def cancel_reservation(token: AuthToken, reservation: Reservation):
         print_error(_error_message(e, 'This reservation can no longer be cancelled.'))
         return
     console.print(f'[green]Reservation #{reservation.id} cancelled.[/]')
+
+
+def _read_dropoff() -> Address:
+    console.print('[dim]Where are you leaving the vehicle?[/]')
+    return Address(read_str('Drop-off street: '), read_str('Drop-off city: '), read_str('Drop-off ZIP code: '))
+
+
+def end_ride(token: AuthToken, reservation: Reservation):
+    answer = read_str(f'End ride #{reservation.id} ({escape(_vehicle(reservation))})? (y/N) ')
+    if answer.lower() != 'y':
+        console.print('[yellow]The ride continues.[/]')
+        return
+
+    dropoff = _read_dropoff()
+    try:
+        with console.status('Ending the ride...'):
+            ended = reservation_api.end(token, reservation.id, dropoff)
+    except HTTPError as e:
+        if e.status_code == 400:
+            print_error('The server rejected the drop-off address.')
+        else:
+            print_error(_error_message(e, 'This ride is already over or was cancelled.'))
+        return
+    total = '-' if ended.total is None else str(ended.total)
+    console.print(f'[green]Ride #{ended.id} ended at {_when(ended.ends_at)}.[/] Total: [bold]{total}[/]. '
+                  f'{escape(_vehicle(ended))} left at {escape(str(ended.dropoff_address))}.')
 
 
 def _whole_number(raw: str, what: str) -> int:
@@ -355,49 +385,3 @@ def admin_cancel_reservation(token: AuthToken, open_ones: dict[int, Reservation]
         print_error(_error_message(e, 'This reservation is already over, cancelled or expired.'))
         return
     console.print(f'[green]Reservation #{reservation.id} cancelled.[/]')
-
-
-def _format_cents(cents: object) -> str:
-    if isinstance(cents, int):
-        return f"{cents // 100}.{cents % 100:02d} EUR"
-    return "-"
-
-
-def end_reservation(token: AuthToken) -> None:
-    try:
-        with console.status('Loading active reservation...'):
-            items = reservation_api.list_mine(token)
-    except HTTPError as e:
-        print_error(f'Could not load reservations: {e}')
-        return
-
-    active = next((item for item in items if isinstance(item, dict) and item.get('status') == 'ACTIVE'), None)
-    if active is None:
-        console.print('[yellow]No active reservation found.[/]')
-        return
-
-    res_id = active.get('id')
-    if not isinstance(res_id, int):
-        print_error('The server returned an invalid reservation.')
-        return
-
-    console.print(f"[bold cyan]Active reservation #{res_id}[/] (Vehicle #{escape(str(active.get('vehicle', '?')))})")
-    dropoff = Address(read_str('Dropoff street: '), read_str('Dropoff city: '), read_str('Dropoff ZIP code: '))
-
-    try:
-        with console.status('Ending reservation...'):
-            completed = reservation_api.end(res_id, dropoff, token)
-    except HTTPError as e:
-        if e.status_code == 409:
-            print_error('Reservation cannot be ended.')
-        elif e.status_code == 400:
-            print_error('Invalid dropoff address.')
-        else:
-            print_error(f'Could not end reservation: {e}')
-        return
-
-    total = _format_cents(completed.get('total_cents'))
-    console.print(
-        f"[bold green]Reservation #{res_id} completed![/] "
-        f"Total: {escape(total)} | New vehicle location: {escape(str(dropoff))}"
-    )

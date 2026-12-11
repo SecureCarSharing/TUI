@@ -98,15 +98,10 @@ def cancel(token: AuthToken, reservation_id: int) -> Reservation:
     return _parsed(data)
 
 
-def end(reservation_id: int, dropoff_address: Address, token: AuthToken) -> dict:
+def end(token: AuthToken, reservation_id: int, dropoff_address: Address) -> Reservation:
     with HTTPClient(token=token) as client:
-        data = client.patch(
-            _end_url(reservation_id),
-            json_body={"dropoff_address": asdict(dropoff_address)},
-        )
-    if not isinstance(data, dict):
-        raise HTTPError("Invalid response")
-    return data
+        data = client.patch(_end_url(reservation_id), {"dropoff_address": asdict(dropoff_address)})
+    return _parsed(data)
 
 
 def list_all(token: AuthToken, filters: ReservationFilters) -> list[dict]:

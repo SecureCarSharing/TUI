@@ -18,7 +18,7 @@ from domain import (
 )
 from http_client import HTTPClient, HTTPError
 from menu import Menu, MenuHeader
-from reservation_views import end_reservation, manage_reservations, show_my_reservations
+from reservation_views import manage_reservations, show_my_reservations
 from ui import InputMismatchError, console, print_error, print_menu, read_int
 from user_admin_views import manage_users
 from vehicle_views import http_error_message, manage_vehicle, show_all_vehicles, show_vehicles
@@ -108,7 +108,6 @@ class App:
             ('Show the list of vehicles available for booking', lambda: book_vehicle(self.__token)),
             ('Show my reservations', lambda: show_my_reservations(self.__token)),
             ('Show my profile', self.__show_profile),
-            ('End active reservation', lambda: end_reservation(self.__token)),
             ('Logout', self.__logout),
             ('Exit', self.__stop),
         ]

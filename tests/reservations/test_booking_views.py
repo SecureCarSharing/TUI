@@ -8,7 +8,7 @@ import booking_views as view
 import reservation_views
 import ui
 import vehicle_api
-from domain import AuthToken
+from domain import Address, AuthToken
 from http_client import HTTPError
 
 TOKEN = AuthToken("tok-123")
@@ -18,6 +18,8 @@ OTHER_ADDRESS = {"street": "Via Po 2", "city": "Torino", "zip_code": "10121"}
 
 ID_PROMPT = "ID of the vehicle to book (empty = back): "
 START_PROMPT = "Start the ride now? Billing starts at €0.25/min. (y/N) "
+END_PROMPT = "End ride #6 (FIAT Panda (AB123CD))? (y/N) "
+DROPOFF_PROMPTS = ["Drop-off street: ", "Drop-off city: ", "Drop-off ZIP code: "]
 
 VEHICLES = [
     {"id": 9, "brand": "Volkswagen", "model": "Golf", "plate": "EF 456 GH", "address": OTHER_ADDRESS},
@@ -68,7 +70,8 @@ def answer(monkeypatch):
             asked.append(prompt)
             return replies.pop(0)
 
-        monkeypatch.setattr(view, "read_str", read_str)
+        for module in (view, reservation_views):
+            monkeypatch.setattr(module, "read_str", read_str)
         return asked
     return install
 
@@ -78,8 +81,8 @@ def server(monkeypatch):
     class Server:
         def __init__(self):
             self.items, self.vehicles = [], VEHICLES
-            self.book_error = self.start_error = None
-            self.listed, self.booked, self.started = [], [], []
+            self.book_error = self.start_error = self.end_error = None
+            self.listed, self.booked, self.started, self.ended = [], [], [], []
 
         def list_mine(self, token):
             self.listed.append(token)
@@ -106,11 +109,19 @@ def server(monkeypatch):
                 raise self.start_error
             return view.reservation_api.parse_reservation(reservation(id=reservation_id, status="ACTIVE"))
 
+        def end(self, token, reservation_id, dropoff_address):
+            self.ended.append((token, reservation_id, dropoff_address))
+            if self.end_error:
+                raise self.end_error
+            return view.reservation_api.parse_reservation(
+                reservation(id=reservation_id, status="COMPLETED"))
+
     s = Server()
     monkeypatch.setattr(view.reservation_api, "list_mine", s.list_mine)
     monkeypatch.setattr(vehicle_api, "list_available", s.list_available)
     monkeypatch.setattr(view.booking_api, "book", s.book)
     monkeypatch.setattr(view.booking_api, "start", s.start)
+    monkeypatch.setattr(view.reservation_api, "end", s.end)
     return s
 
 
@@ -205,13 +216,45 @@ def test_reserved_offers_start_without_listing(screen, answer, server):
 
 def test_active_ride_blocks_booking(screen, answer, server):
     server.items = [reservation(id=6, status="ACTIVE")]
-    asked = answer()
+    server.vehicles = HTTPError("must not be called")
+    asked = answer("n")
 
     view.book_vehicle(TOKEN)
 
-    assert "Your ride #6 with FIAT Panda (AB123CD) is in progress." in screen.export_text()
-    assert asked == []
+    out = screen.export_text()
+    assert "Your ride #6 with FIAT Panda (AB123CD) is in progress: end it before booking another vehicle." in out
+    assert "The ride continues." in out
+    assert "Available vehicles" not in out
+    assert asked == [END_PROMPT]
+    assert server.booked == server.started == server.ended == []
+
+
+def test_active_ride_can_be_ended(screen, answer, server):
+    server.items = [reservation(id=6, status="ACTIVE")]
+    server.vehicles = HTTPError("must not be called")
+    asked = answer("y", "Via Po 2", "Torino", "10121")
+
+    view.book_vehicle(TOKEN)
+
+    out = screen.export_text()
+    assert (f"Ride #6 ended at {when(NOW)}. Total: €2.50. "
+            "FIAT Panda (AB123CD) left at Via Po 2, 10121 Torino.") in out
+    assert asked == [END_PROMPT, *DROPOFF_PROMPTS]
+    assert server.ended == [(TOKEN, 6, Address("Via Po 2", "Torino", "10121"))]
     assert server.booked == server.started == []
+
+
+def test_end_ride_error_from_booking(screen, answer, server):
+    server.items = [reservation(id=6, status="ACTIVE")]
+    server.end_error = HTTPError("Richiesta non riuscita", status_code=409)
+    answer("y", "Via Po 2", "Torino", "10121")
+
+    view.book_vehicle(TOKEN)
+
+    out = screen.export_text()
+    assert "Error: This ride is already over or was cancelled." in out
+    assert "ended at" not in out
+    assert server.booked == []
 
 
 @pytest.mark.parametrize("items", [

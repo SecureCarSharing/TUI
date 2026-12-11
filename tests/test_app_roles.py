@@ -13,7 +13,7 @@ PROFILE = {
 }
 
 LOGIN = ["0", "mario.rossi@example.com", "Sicura2026!@#", ""]
-EXIT = "5"
+EXIT = "4"
 
 
 def _client(profile):
@@ -65,7 +65,7 @@ def test_admin_section_depends_on_roles(roles, fleet_visible, hr_visible):
 
 
 def test_admin_section_hidden_after_logout():
-    menus = _run(LOGIN + ["4", "", "2"], {**PROFILE, "roles": ["ADMIN"]})
+    menus = _run(LOGIN + ["3", "", "2"], {**PROFILE, "roles": ["ADMIN"]})
 
     assert "── Admin ──" in menus[1]
     assert "── Admin ──" not in menus[-1]
@@ -80,8 +80,8 @@ def test_fleet_manager_and_hr_entries_receive_token():
     )
 
     with patch.object(app, "ADMIN_SECTION", section):
-        _run(LOGIN + ["6", "", EXIT], {**PROFILE, "roles": ["FM"]})
-        _run(LOGIN + ["6", "", EXIT], {**PROFILE, "roles": ["HR"]})
+        _run(LOGIN + ["5", "", EXIT], {**PROFILE, "roles": ["FM"]})
+        _run(LOGIN + ["5", "", EXIT], {**PROFILE, "roles": ["HR"]})
 
     show_all.assert_called_once_with(AuthToken("tok-123"))
     manage_users.assert_called_once_with(AuthToken("tok-123"))
@@ -104,9 +104,9 @@ def test_manage_reservations_entry_receives_token():
                     for label, action, roles in app.ADMIN_SECTION)
 
     with patch.object(app, "ADMIN_SECTION", section):
-        menus = _run(LOGIN + ["8", "", EXIT], {**PROFILE, "roles": ["ADMIN"]})
+        menus = _run(LOGIN + ["7", "", EXIT], {**PROFILE, "roles": ["ADMIN"]})
 
-    assert "8) Manage reservations" in menus[-1]
+    assert "7) Manage reservations" in menus[-1]
     manage.assert_called_once_with(AuthToken("tok-123"))
 
 
