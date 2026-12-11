@@ -6,3 +6,11 @@ Django
 
 coverage run -m pytest tests/vehicles
 coverage report -m
+
+
+
+Name: Ciao
+Surname: Ciaoa
+Email: ciao@ciao.com
+Phone: 098452412
+Password: CiaoCiaoCiao123!
