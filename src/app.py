@@ -4,6 +4,7 @@ from rich.table import Table
 from rich.text import Text
 from valid8 import ValidationError
 
+from booking_views import book_vehicle
 from config import API_URL
 from domain import (
     AuthToken,
@@ -104,7 +105,7 @@ class App:
                 ('Exit', self.__stop),
             ]
         return [
-            ('Show the list of vehicles available for booking', lambda: show_vehicles(self.__token)),
+            ('Show the list of vehicles available for booking', lambda: book_vehicle(self.__token)),
             ('Show my reservations', lambda: show_my_reservations(self.__token)),
             ('Show my profile', self.__show_profile),
             ('End active reservation', lambda: end_reservation(self.__token)),
